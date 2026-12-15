@@ -1,4 +1,22 @@
 name: Build and deploy website
+run-name: >-
+  ${{
+    github.event_name == 'repository_dispatch' && format(
+      'Contentful {0}: {1}',
+      github.event.client_payload.topic || 'update',
+      github.event.client_payload.title ||
+      github.event.client_payload.name ||
+      github.event.client_payload.coffee_name ||
+      github.event.client_payload.job_position ||
+      github.event.client_payload.page_name ||
+      github.event.client_payload.entry_id ||
+      'entry or asset unspecified'
+    ) ||
+    github.event_name == 'push' && format('Code update: {0}', github.event.head_commit.message || github.sha) ||
+    github.event_name == 'pull_request' && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title) ||
+    github.event_name == 'schedule' && 'Scheduled website rebuild' ||
+    'Manual website rebuild'
+  }}
 
 on:
   push:
@@ -24,6 +42,11 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
+      - name: Link to the changes in this push
+        if: github.event_name == 'push' && github.event.compare != ''
+        env:
+          COMPARE_URL: ${{ github.event.compare }}
+        run: printf '### Code changes\n\n[View all commits and changed files](%s)\n' "$COMPARE_URL" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:

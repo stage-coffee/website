@@ -155,6 +155,12 @@ times so finished events move from Upcoming to Past even when Contentful has not
 changed. Deployment concurrency prevents an older build from replacing a newer
 content update.
 
+The notification workflow in `.github/workflows/notify.yml` sends alerts for
+successful and failed website and dependency audit runs to
+`https://ping.ban.is/notify`. Set the `NTFY_TOKEN` repository secret to a token
+for an ntfy user with write access to `notify`. The alert is tagged
+`stage-coffee` and links to the original Actions run.
+
 ## Contentful publishing webhook
 
 Create a fine-grained GitHub token scoped only to `stage-coffee/website` with the
@@ -167,7 +173,30 @@ create a webhook for entry and asset publish, unpublish, and deletion events:
 - Header: `Authorization: Bearer YOUR_FINE_GRAINED_TOKEN`
 - Header: `User-Agent: StageCoffee-Contentful-Webhook`
 - Header: `X-GitHub-Api-Version: 2022-11-28`
-- Body: `{ "event_type": "contentful-publish" }`
+- Content type: `application/json`
+- Custom payload:
+
+```json
+{
+  "event_type": "contentful-publish",
+  "client_payload": {
+    "topic": "{ /topic }",
+    "entry_id": "{ /payload/sys/id }",
+    "title": "{ /payload/fields/title/en-GB }",
+    "name": "{ /payload/fields/name/en-GB }",
+    "coffee_name": "{ /payload/fields/coffeeName/en-GB }",
+    "job_position": "{ /payload/fields/jobPosition/en-GB }",
+    "page_name": "{ /payload/fields/page/en-GB }"
+  }
+}
+```
+
+The workflow uses the Contentful event and the entry or asset's display name
+in the run title and alert. The payload uses the space's default locale,
+`en-GB`, for blog and asset titles, event and menu names, coffee names, job
+positions, and homepage labels. When the webhook only supplies an ID, as it
+does for deletions, the alert shows that ID. The original payload with only
+`event_type` still triggers a rebuild with a generic Contentful run title.
 
 Store the token only in Contentful's webhook configuration. Do not add it to
 this repository.

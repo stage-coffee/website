@@ -1,0 +1,38 @@
+name: Send ntfy alerts
+
+on:
+  workflow_run:
+    workflows: [Build and deploy website, Dependency security audit]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send workflow result
+        env:
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
+          RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+          RUN_RESULT: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          priority=2
+          if [[ "$RUN_RESULT" == 'failure' ]]; then
+            priority=4
+          fi
+
+          summary=${RUN_TITLE:-$WORKFLOW_NAME}
+          summary=${summary%%$'\n'*}
+          printf '%s\n%s\n' "$summary" "$RUN_URL" |
+            curl --fail --silent --show-error --max-time 15 --output /dev/null \
+              --header "Authorization: Bearer ${NTFY_TOKEN:?Set the NTFY_TOKEN repository secret}" \
+              --header "X-Title: Stage Coffee - $WORKFLOW_NAME - $RUN_RESULT" \
+              --header "X-Tags: stage-coffee,github-actions,$RUN_RESULT" \
+              --header "X-Priority: $priority" \
+              --header "X-Click: $RUN_URL" \
+              --data-binary @- \
+              https://ping.ban.is/notify
